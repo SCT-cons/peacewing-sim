@@ -1,5 +1,5 @@
 // オフライン用キャッシュ（ページ本体と3Dライブラリ）
-const CACHE="pw-sim-v12";
+const CACHE="pw-sim-v14";
 const CORE=["./","./index.html","./manifest.webmanifest","./icon-192.png","./icon-512.png",
  "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
  "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js"];
