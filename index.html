@@ -406,23 +406,34 @@ const MAPT='matrix(1.1508 0.0046 0.0017 1.1383 -9.020 0.994)';
 function blockColor(b,sv,rv){const a=ST[b.id],n=a.length;
  if(S.mode==='type')return TYPES[b.type][1];
  if(S.mode==='sun'){if(!sv)return'#2b2550';let c=0;for(let r=0;r<n;r++)if(open(b,pos(b,r,.5),sv))c++;const f=c/n;return f===0?'#2b2550':mix('#ffd84d','#ff5a1f',Math.min(1,f*1.6))}
- if(S.mode==='rain'){if(!rv)return'#2b2550';const f=a.filter(x=>x.wet).length/n;return f===0?'#2b2550':mix('#7cc4ff','#1f5fff',Math.min(1,f*2.5))}
+ if(S.mode==='rain')return'#2b2550';// 雨は濡れる列だけを上から塗る（drawMap）
  const sc=a.reduce((s,x)=>s+x.sun/END+(x.wet?1:0),0)/n;return sc<.08?'#2f8f6f':sc<.3?'#d9a420':'#e0434f'}
 function drawMap(){const sv=sunVec(S.t),rv=rainVec(),s=sunAt(S.t);let h='';
  // ピッチ・日向・屋根の線は3Dと同じ実寸の座標で描き、座席表の配置に合わせて変換する
  h+=`<g transform="${MAPT}">`;
  h+=`<rect x="-58" y="-40" width="116" height="80" rx="3" fill="#1f5f3a"/>${Array.from({length:12},(_,i)=>i%2?`<rect x="${-52.5+i*8.75}" y="-34" width="8.75" height="68" fill="#24693f"/>`:'').join('')}<g fill="none" stroke="rgba(255,255,255,.55)" stroke-width=".45"><rect x="-52.5" y="-34" width="105" height="68"/><line x1="0" y1="-34" x2="0" y2="34"/><circle r="9.15"/><rect x="-52.5" y="-20.15" width="16.5" height="40.3"/><rect x="36" y="-20.15" width="16.5" height="40.3"/><rect x="-52.5" y="-9.15" width="5.5" height="18.3"/><rect x="47" y="-9.15" width="5.5" height="18.3"/></g>`;
- if(sv&&(S.mode==='sun'||S.mode==='total')){let cells='';const fake={};for(let x=-33;x<34;x+=3)for(let y=-51;y<52;y+=3){if(open(fake,{x:x+1.5,y:y+1.5,z:.3,d:-1},sv))cells+=`<rect x="${-y-3}" y="${-x-3}" width="3.05" height="3.05"/>`}
+ if(sv&&(S.mode==='sun'||S.mode==='total')){let cells='';const fake={};for(let x=-33;x<34;x+=3)for(let y=-51;y<52;y+=3){if(open(fake,{x:x+1.5,y:y+1.5-3.8,z:.3,d:-1},sv))cells+=`<rect x="${-y-3}" y="${-x-3}" width="3.05" height="3.05"/>`}
   h+=`<g fill="rgba(255,214,77,.34)">${cells}</g>`}
  h+='</g>';
  let sel='';
  for(const id in MAPG){const m=MAPG[id],b=BY[id];if(!b){h+=`<path class="blk0" d="${m.d}"/>`;continue}
   const dim=S.floor!=='all'&&String(b.fl)!==S.floor;if(id===S.sel)sel=m.d;
   h+=`<path class="blk${dim?' dim':''}" data-id="${id}" fill="${blockColor(b,sv,rv)}" fill-rule="evenodd" d="${m.d}"/>`}
+
+ // 雨：濡れる列だけを、ブロックの形で切り抜いて塗る（列ごと・左右3分割で判定）
+ if(S.mode==='rain'&&rv){let defs='',ov='';const MO=3.8,mp=(d,u,b)=>{const g=geo(b,d,u);return`${(-(g.y+MO)).toFixed(2)},${(-g.x).toFixed(2)}`};
+  for(const id in MAPG){const b=BY[id];if(!b)continue;const n=b.rows,NS=3,W=[];let any=false;
+   for(let r=0;r<n;r++){const row=[];for(let s=0;s<NS;s++){const w=!!open(b,pos(b,r,(s+.5)/NS),rv,true);row.push(w);any=any||w}W.push(row)}
+   if(!any)continue;let pg='';
+   for(let s=0;s<NS;s++){let r=0;while(r<n){if(!W[r][s]){r++;continue}let e=r;while(e+1<n&&W[e+1][s])e++;
+     const D0=b.d0+(b.d1-b.d0)*r/n,D1=b.d0+(b.d1-b.d0)*(e+1)/n,ext=3,U0=s===0?b.u0-ext:b.u0+(b.u1-b.u0)*s/NS,U1=s===NS-1?b.u1+ext:b.u0+(b.u1-b.u0)*(s+1)/NS;
+     pg+=`<polygon points="${mp(D0-(r===0?3:0),U0,b)} ${mp(D1+(e===n-1?3:0),U0,b)} ${mp(D1+(e===n-1?3:0),U1,b)} ${mp(D0-(r===0?3:0),U1,b)}"/>`;r=e+1}}
+   defs+=`<clipPath id="wc${id}"><path fill-rule="evenodd" d="${MAPG[id].d}"/></clipPath>`;ov+=`<g clip-path="url(#wc${id})" pointer-events="none"><g transform="${MAPT}" fill="#3b8cff" fill-opacity=".9" stroke="#3b8cff" stroke-width=".3">${pg}</g></g>`}
+  h+=`<defs>${defs}</defs>${ov}`}
  h+=`<path class="rows" d="${MAPR}"/>`;
  if(sel)h+=`<path class="selo" fill-rule="evenodd" d="${sel}"/>`;
  h+=`<g transform="${MAPT}">`;
- {let seg='';for(let iz=0;iz<GHh;iz++)for(let ix=0;ix<GW;ix++){const k=iz*GW+ix;if(!isNaN(G.roof[k]))continue;const x=-104+ix*2,y=112-iz*2;if(Math.abs(x)>50||Math.abs(y)>75)continue;
+ {let seg='';for(let iz=0;iz<GHh;iz++)for(let ix=0;ix<GW;ix++){const k=iz*GW+ix;if(!isNaN(G.roof[k]))continue;const x=-104+ix*2,y=112-iz*2+3.8;if(Math.abs(x)>50||Math.abs(y)>75)continue;
    if(ix>0&&!isNaN(G.roof[k-1]))seg+=`M${-y} ${-x}h2`;if(ix<GW-1&&!isNaN(G.roof[k+1]))seg+=`M${-y} ${-x-2}h2`;if(iz>0&&!isNaN(G.roof[k-GW]))seg+=`M${-y} ${-x-2}v2`;if(iz<GHh-1&&!isNaN(G.roof[k+GW]))seg+=`M${-y+2} ${-x-2}v2`}
   h+=`<path d="${seg}" stroke="rgba(255,255,255,.75)" stroke-width=".5" stroke-dasharray="1.4 1" fill="none" pointer-events="none"/>`}
 h+=`<g font-size="2.5" fill="#fff" text-anchor="middle" pointer-events="none"><rect x="-20" y="35.6" width="12" height="2.8" rx=".6" fill="#8a8fa3"/><text x="-14" y="37.9">ビジターベンチ</text><rect x="7" y="35.6" width="12" height="2.8" rx=".6" fill="#7b4dff"/><text x="13" y="37.9">ホームベンチ</text></g>`;
@@ -433,7 +444,7 @@ h+=`<g font-size="2.5" fill="#fff" text-anchor="middle" pointer-events="none"><r
  const nd=vec(0,0);h+=`<g transform="translate(-96 -114)"><circle r="6" fill="#1b1638" stroke="#3a3168" stroke-width=".5"/><line x1="0" y1="0" x2="${(-nd.y*4.5).toFixed(2)}" y2="${(-nd.x*4.5).toFixed(2)}" stroke="#ff5470" stroke-width="1.2"/><text x="${(-nd.y*9).toFixed(1)}" y="${(-nd.x*9+1.4).toFixed(1)}" font-size="4" fill="#ff8aa0" text-anchor="middle">N</text></g>`;
  if(s.el>-2&&clear()>=.5){const v=vec(s.az,0),q=Math.hypot(v.x,v.y)||1;h+=`<g transform="translate(${(-v.y/q*97).toFixed(1)} ${(-v.x/q*112).toFixed(1)})"><circle r="4.2" fill="${s.el>0?'#ffc93c':'#ff8a5c'}" stroke="#fff6" stroke-width=".8"/></g>`}
  $('map').innerHTML=h;
- const L={sun:[['#2b2550','日陰'],['#ffd84d','一部に直射'],['#ff5a1f','ほぼ全列に直射']],rain:[['#2b2550','濡れない'],['#7cc4ff','前方が濡れる'],['#1f5fff','広く濡れる']],total:[['#2f8f6f','快適'],['#d9a420','注意'],['#e0434f','対策必須']],type:[]}[S.mode];
+ const L={sun:[['#2b2550','日陰'],['#ffd84d','一部に直射'],['#ff5a1f','ほぼ全列に直射']],rain:[['#2b2550','濡れない'],['#3b8cff','濡れる列']],total:[['#2f8f6f','快適'],['#d9a420','注意'],['#e0434f','対策必須']],type:[]}[S.mode];
  const cap={sun:'今この時刻の直射（黄色の帯＝ピッチの日向）',rain:raining()?'設定した風での吹き込み':'雨の予報なし',total:'試合中（KO〜終了）の合計',type:'席種（概略）'}[S.mode];
  const TL=S.mode==='type'?[...new Set(B.map(b=>b.type))].sort((a,b)=>a-b).map(t=>TYPES[t]).map(([n,c])=>[c,n]):L;
  $('legend').innerHTML=TL.map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join('')+`<span>${cap}</span>`}
