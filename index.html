@@ -676,12 +676,14 @@ const pitch=new THREE.Mesh(new THREE.PlaneGeometry(78,115),new THREE.MeshLambert
  const fm=new THREE.MeshBasicMaterial({color:0xff3d6e});for(const x of[-34,34])for(const y of[-52.5,52.5]){const pl=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1.5,6),wm);pl.position.copy(V(x,y,.75));scene.add(pl);const fl=new THREE.Mesh(new THREE.PlaneGeometry(.45,.32),fm);fl.position.copy(V(x+.22,y,1.35));scene.add(fl)}}
 // 選手・審判・ベンチ（試合中のみ選手を表示）
 const PEOPLE=[];{const body=new THREE.CylinderGeometry(.22,.18,1.05,8),leg=new THREE.CylinderGeometry(.16,.12,.8,6),head=new THREE.SphereGeometry(.15,10,8);
- const kit=(c,s)=>[new THREE.MeshLambertMaterial({color:c}),new THREE.MeshLambertMaterial({color:s}),new THREE.MeshLambertMaterial({color:0xe9c2a0})];
+ const kit=(c,s)=>[new THREE.MeshLambertMaterial({color:c,emissive:c,emissiveIntensity:.35}),new THREE.MeshLambertMaterial({color:s,emissive:s,emissiveIntensity:.3}),new THREE.MeshLambertMaterial({color:0xe9c2a0,emissive:0xe9c2a0,emissiveIntensity:.25})];
  const team=(pos,mats,grp)=>{const n=pos.length,ib=new THREE.InstancedMesh(body,mats[0],n),il=new THREE.InstancedMesh(leg,mats[1],n),ih=new THREE.InstancedMesh(head,mats[2],n),o=new THREE.Object3D();
   pos.forEach(([x,y,sit],k)=>{const z0=sit?.45:0;o.position.copy(V(x,y,z0+(sit?.25:.4)));o.scale.set(1,sit?.6:1,1);o.updateMatrix();il.setMatrixAt(k,o.matrix);o.position.copy(V(x,y,z0+(sit?.5:.8)+.52));o.scale.set(1,1,1);o.updateMatrix();ib.setMatrixAt(k,o.matrix);o.position.copy(V(x,y,z0+(sit?.5:.8)+1.2));o.updateMatrix();ih.setMatrixAt(k,o.matrix)});
   [ib,il,ih].forEach(m=>{m.castShadow=true;grp.add(m)})};
+ // 広島（紫）は3-4-2-1、相手は4-4-2。後半はエンドを入れ替える
+ const H3=[[0,-49],[-14,-37],[0,-39],[14,-37],[-27,-21],[-7,-23],[7,-23],[27,-21],[-11,-8],[11,-8],[0,-3]];
  const F=[[0,-49],[-20,-36],[-7,-38],[7,-38],[20,-36],[-22,-18],[-8,-20],[8,-20],[22,-18],[-6,-3],[7,-6]];
- const play=new THREE.Group();team(F,kit(0x5b2d90,0x5b2d90),play);team(F.map(([x,y])=>[-x,-y]),kit(0xf2f2f2,0x1d2240),play);
+ const play=new THREE.Group();team(H3,kit(0x5b2d90,0x3a1d63),play);team(F.map(([x,y])=>[-x,-y]),kit(0xf2f2f2,0x1d2240),play);
  team([[0,-49],[0,49]],kit(0x2bb673,0x1a1a1a),play);team([[3,1],[-33.6,-20],[33.6,20]],kit(0x111111,0x111111),play);scene.add(play);PEOPLE.push(play);
  const bench=new THREE.Group(),roofM=new THREE.MeshLambertMaterial({color:0xcfd8e6,transparent:true,opacity:.45,depthWrite:false}),seatM=lam(0x2a2850);
  for(const[y0,y1,c,s]of[[8,20,0xf2f2f2,0x1d2240],[-19,-7,0x5b2d90,0x5b2d90]]){const L=y1-y0,cy=(y0+y1)/2;
@@ -715,6 +717,11 @@ const RC={P:[],I:[],C:[]};function recess(ax,ay,bx,by,ix,iy,zl,zh){const D=8,top
  q([[ax,ay,zl],[bx,by,zl],[bx2,by2,zl],[ax2,ay2,zl]],L);// 床
  q([[ax,ay,top],[bx,by,top],[bx2,by2,top],[ax2,ay2,top]],S);// 天井
  return true}
+// 南東の角：ピッチと同じ高さでスタジアムの外へつながる通路（公式3Dモデルではこの角だけ）。床を舗装色にして通路とわかるように
+{const pts=[[50.2,-61.8],[42.2,-61.8],[42.2,-53.9],[53.8,-54.2],[53.8,-58.2]];const sh=new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);
+ const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({color:0x4a4c52}));m.position.y=.36;m.receiveShadow=true;scene.add(m);
+ const ln=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];ln.push(V(a[0],a[1],.4),V(b[0],b[1],.4))}
+ scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ln),new THREE.LineBasicMaterial({color:0xffd34d})))}
 // スタンドの骨組み（公式3Dモデルを0.5mメッシュで計測。座席のある所は下の段と椅子で描く）
 let BOWL=null,bowlQ=null,bowlCls=null,bowlCol=null;const BCOL=[];
 if(BW){const C5=.5,X0=-100,Y0=-115,NX=400,NY=460,N=NX*NY,Hc=BW.subarray(0,N),Kc=BW.subarray(N,2*N);
@@ -780,9 +787,14 @@ if(PG){const dv=new DataView(PG.buffer,PG.byteOffset);let o=0;const np=dv.getUin
  const ac=document.createElement('canvas');ac.width=1024;ac.height=64;const ax=ac.getContext('2d');['#ffffff','#5b2fb0','#e8e4f5','#2b1a55'].forEach((c,i)=>{ax.fillStyle=c;ax.fillRect(i*256,0,256,64);ax.fillStyle=i%2?'#fff':'#4a2a8f';ax.font='800 32px "Barlow Condensed",sans-serif';ax.textAlign='center';ax.fillText(i%2?'WELCOME':'HIROSHIMA',i*256+128,44)});
  const at=new THREE.CanvasTexture(ac);at.wrapS=THREE.RepeatWrapping;at.colorSpace=THREE.SRGBColorSpace;
  for(const[k,[z0,z1,r]]of Object.entries(RG)){const tex=k==='AD'?at:rt;let k0=r.findIndex(v=>v===0);if(k0<0)k0=0;
-  let run=[];const flush=()=>{if(run.length<2){run=[];return}const m=run[run.length>>1],m2=run[Math.min(run.length-1,(run.length>>1)+1)],m1=run[Math.max(0,(run.length>>1)-1)],dx=m[0],dy=m[1]+6,tx=m2[0]-m1[0],ty=m2[1]-m1[1],FL=(tx*dy-ty*dx)>0?1:-1;const P=[],U=[],I=[];let s=0;run.forEach((p,j)=>{if(j)s+=Math.hypot(p[0]-run[j-1][0],p[1]-run[j-1][1]);const u=s/(k==='AD'?16:12)*FL;P.push(p[0],z0,-p[1],p[0],z1,-p[1]);U.push(u,0,u,1);if(j){const b=j*2;I.push(b-2,b-1,b+1,b-2,b+1,b)}});
+  let run=[];const dp=(pts,tol)=>{if(pts.length<3)return pts;const a=pts[0],b=pts[pts.length-1],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;let mx=0,mi=0;for(let i=1;i<pts.length-1;i++){const p=pts[i],d=Math.abs((b[0]-a[0])*(a[1]-p[1])-(a[0]-p[0])*(b[1]-a[1]))/L;if(d>mx){mx=d;mi=i}}return mx>tol?dp(pts.slice(0,mi+1),tol).slice(0,-1).concat(dp(pts.slice(mi),tol)):[a,b]};
+  const flush=()=>{if(run.length<2){run=[];return}
+  // 帯状ビジョンも波打たないよう、まっすぐな線分に整える（1m以内のブレはならす）
+  if(k!=='AD'){const sm=run.map((p,i)=>{let sx=0,sy=0,n=0;for(let j=Math.max(0,i-2);j<=Math.min(run.length-1,i+2);j++){sx+=run[j][0];sy+=run[j][1];n++}return[sx/n,sy/n]});sm[0]=run[0];sm[sm.length-1]=run[run.length-1];const st=dp(sm,1.0),out=[];for(let i=0;i<st.length-1;i++){const a=st[i],b=st[i+1],n=Math.max(1,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/4));for(let s=(i?1:0);s<=n;s++)out.push([a[0]+(b[0]-a[0])*s/n,a[1]+(b[1]-a[1])*s/n])}run=out}const m=run[run.length>>1],m2=run[Math.min(run.length-1,(run.length>>1)+1)],m1=run[Math.max(0,(run.length>>1)-1)],dx=m[0],dy=m[1]+6,tx=m2[0]-m1[0],ty=m2[1]-m1[1],FL=(tx*dy-ty*dx)>0?1:-1;const P=[],U=[],I=[];let s=0;run.forEach((p,j)=>{if(j)s+=Math.hypot(p[0]-run[j-1][0],p[1]-run[j-1][1]);const u=s/(k==='AD'?16:12)*FL;P.push(p[0],z0,-p[1],p[0],z1,-p[1]);U.push(u,0,u,1);if(j){const b=j*2;I.push(b-2,b-1,b+1,b-2,b+1,b)}});
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);
    scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide,toneMapped:false})));run=[]};
+  // ピッチ脇の看板はまっすぐ（南・東・北の3辺。メインスタンド側はベンチがあるので無し：公式3Dモデルより）
+  if(k==='AD'){const path=[[-27,-61.5],[36,-61.5],[39.5,-58],[39.5,50],[36,53.5],[-30,53.5]];for(let i=0;i<path.length-1;i++){const a=path[i],b=path[i+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.round(L/4));for(let s=(i?1:0);s<=n;s++)run.push([a[0]+(b[0]-a[0])*s/n,a[1]+(b[1]-a[1])*s/n])}flush();continue}
   for(let j=1;j<=180;j++){const kk=(k0+j)%180,v=r[kk];if(!v){flush();continue}const a=-Math.PI+(kk+.5)*Math.PI/90,rr=v/2-(k==='AD'?0:.15);run.push([Math.cos(a)*rr,-6+Math.sin(a)*rr])}flush()}}
 if(RC.P.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(RC.P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(RC.C,3));g.setIndex(RC.I);const gn=g.toNonIndexed();gn.computeVertexNormals();const m=new THREE.Mesh(gn,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));m.receiveShadow=true;if(!EX)scene.add(m)}
 
@@ -793,7 +805,16 @@ if(EX){const dv=new DataView(EX.buffer,EX.byteOffset);let o=4;const n=dv.getUint
   const I=new Uint16Array(EX.buffer.slice(EX.byteOffset+o,EX.byteOffset+o+ni*2));o+=ni*2;
   const P=new Float32Array(ni*3);for(let j=0;j<ni;j++){const v=I[j];P[j*3]=X[v]/100;P[j*3+1]=Zz[v]/100;P[j*3+2]=-Y[v]/100}
   const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(P,3));ge.computeVertexNormals();
-  const ms=new THREE.Mesh(ge,new THREE.MeshLambertMaterial({color:new THREE.Color(r/255,g/255,b/255),side:THREE.DoubleSide}));ms.castShadow=true;ms.receiveShadow=true;scene.add(ms)}}
+  // 四隅のピッチへの通路：床を舗装の暗い色にして、壁のかたまりではなく通路に見えるようにする
+  const C=new Float32Array(ni*3),cr=r/255,cg=g/255,cb=b/255;
+  for(let j=0;j<ni;j+=3){const ax=P[j*3],ay=P[j*3+1],az=P[j*3+2],bx=P[j*3+3],by=P[j*3+4],bz=P[j*3+5],cx=P[j*3+6],cy=P[j*3+7],cz=P[j*3+8];
+   const ux=bx-ax,uy=by-ay,uz=bz-az,vx=cx-ax,vy=cy-ay,vz=cz-az,nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,nl=Math.hypot(nx,ny,nz)||1,up=Math.abs(ny)/nl;
+   const mx=(ax+bx+cx)/3,mz=(ay+by+cy)/3,my=-(az+bz+cz)/3+3.8;// モデル座標（ピッチ中心基準）
+   const corner=Math.abs(mx)>35&&Math.abs(my)>53&&Math.abs(mx)<75&&Math.abs(my)<85&&mz<6;
+   let c0=cr,c1=cg,c2=cb;if(corner){if(up>.75&&mz<1.5){c0=.3;c1=.31;c2=.34}else{c0=Math.min(1,cr*1.05);c1=Math.min(1,cg*1.05);c2=Math.min(1,cb*1.05)}}
+   for(let q=0;q<3;q++){C[(j+q)*3]=c0;C[(j+q)*3+1]=c1;C[(j+q)*3+2]=c2}}
+  ge.setAttribute('color',new THREE.BufferAttribute(C,3));
+  const ms=new THREE.Mesh(ge,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));ms.castShadow=true;ms.receiveShadow=true;scene.add(ms)}}
 // 座席（公式3Dモデルの26,409席を1席ずつ配置）と段床
 let SEATS=null,seatQ=null,seatCls=null,seatP=null;
 if(RW){const dv=new DataView(RW.buffer,RW.byteOffset),N=dv.getUint32(0,true),col=(c,i)=>{const v=RW[4+c*2*N+i]|(RW[4+(c*2+1)*N+i]<<8);return v>=32768?v-65536:v};
@@ -909,7 +930,7 @@ function light(){const s=SIM.sunAt(S.t),el=s.el,clr={'晴れ':1,'晴れ時々く
  skyU.hor.value.copy(sky).lerp(new THREE.Color(0xffffff),.25*day*(1-wet));skyU.top.value.copy(sky).multiplyScalar(.72);
  scene.background=sky;scene.fog=new THREE.Fog(skyU.hor.value,wet?120:700,wet?1400-wet*700:3200);flood.intensity=el<2?2.2:0;city.forEach(m=>m.emissiveIntensity=el<0?1:el<4?.5:0);
  hemi.intensity*=1-wet*.35;rainSetup();
- PEOPLE[0].visible=(S.t>=0&&S.t<=47)||(S.t>=62&&S.t<=105);const b=SIM.BY[S.sel],p0=SIM.pos(b,S.row,.5),rs=realSeat(b,S.row,p0),p=rs||p0;marker.position.copy(V(p.x,p.y,p.z+(rs?4.5:3.5)))}
+ PEOPLE[0].visible=(S.t>=0&&S.t<=47)||(S.t>=62&&S.t<=105);PEOPLE[0].rotation.y=S.t<55?0:Math.PI;/* 前半は広島が北へ攻め、後半はホームゴール裏の南へ攻める */const b=SIM.BY[S.sel],p0=SIM.pos(b,S.row,.5),rs=realSeat(b,S.row,p0),p=rs||p0;marker.position.copy(V(p.x,p.y,p.z+(rs?4.5:3.5)))}
 let need=true;const render=()=>{need=true};
 let lastT=performance.now();function loop(now){const dt=Math.min(.05,(now-lastT)/1000||0);lastT=now;if(rain.visible){rainStep(dt);need=true}if(need){need=false;R.render(scene,cam)}requestAnimationFrame(loop)}
 ctl.addEventListener('change',render);
